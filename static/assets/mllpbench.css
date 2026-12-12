@@ -342,3 +342,46 @@ th {
 .mt-2 { margin-top: 1rem; }
 .mb-1 { margin-bottom: 0.5rem; }
 .mb-2 { margin-bottom: 1rem; }
+/* mllpbench-13：MSH 自环帧硬拒可视口径 */
+.pill.reject {
+  background: #4d1f24;
+  color: #ffc4c8;
+  border: 1px solid var(--danger);
+}
+
+.pill.wired {
+  background: var(--pill-ok);
+  color: #b8f0d8;
+  border: 1px solid var(--accent);
+}
+
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.report-box.hard-reject {
+  border-left: 3px solid var(--danger);
+}
+
+.self-loop-row {
+  border-left: 3px solid var(--danger);
+  padding-left: 0.5rem;
+}
+
+.loop-detail {
+  margin: 0.35rem 0 0;
+  padding: 0.45rem;
+  background: #101820;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--muted);
+}
+
+.cut-policy {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  color: var(--warn);
+}

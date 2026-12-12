@@ -52,4 +52,26 @@ python scripts/count_loc.py
 
 ## 切口空桩（段型目录）
 
-共 15 个 slug，见 `ops/plans/50-52_系统存储_畸形字节流_三仓切口规划.md` 中 `51-mllpbench` 表；`wired()` 均为 `false`，供后续功能题埋雷。
+共 15 个 slug，见 `ops/plans/50-52_系统存储_畸形字节流_三仓切口规划.md` 中 `51-mllpbench` 表；除切口 13（`RTE/route_loop`，mllpbench-13 已接线）外，其余 `wired()` 均为 `false`，供后续功能题埋雷。
+
+## mllpbench-13 · MSH 路由自环帧禁升落地册（切口 13，甲路径）
+
+复现样本：`fixtures/hl7_samples/ml_rte_13_self_loop.hl7`（ML-RTE-13）。
+畸形自环定义：MSH 报头收发站码自相指向——MSH-3 发送应用 == MSH-5 接收应用
+（`msh_self_loop`），或 MSH-4 发送设施 == MSH-6 接收设施（`msh_station_loop`），
+按 `^` 首组分配对。
+
+院内定调（甲路径 · 无状态硬拒，一经定调不再反复）：
+
+1. **环路侦测面**：路由前由 `router/msh_loop.py` 直接从报头识破，
+   `RouteDecision.accepted=False`、`loop_kind=msh_self_loop`，下一跳回 `REJECT_CORRIDOR`；
+2. **消息落地册面**：`messages` 表对自环帧**零增**，不保留自环载荷，
+   队列深度/配额逻辑不被自环帧污染；
+3. **路由追踪栏面**：报告 `hard_rejected=true`、`route_profile=SELF_LOOP_BLOCKED`，
+   死循环不再被标成直达齐套；
+4. **拒收廊面**：仅写一条 `reason=msh_self_loop` 拒译明细（问题码、站码快照、
+   字节长度、消息类型），不含段载荷；
+5. 并发双路同冲与自环帧风暴下进程零崩溃（存储层串行化锁 + WAL），
+   单帧拒记账 p95 在 50ms 预算内。
+
+实证：`pytest tests/test_msh_self_loop.py tests/test_msh_self_loop_api.py`（27 项全量测试）。

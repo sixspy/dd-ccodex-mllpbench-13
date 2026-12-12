@@ -59,6 +59,9 @@
     ingestSample: function () {
       return request("/api/ingest/sample_oru", { method: "POST", body: "{}" });
     },
+    ingestSelfLoopSample: function () {
+      return request("/api/ingest/sample_self_loop", { method: "POST", body: "{}" });
+    },
     archive: function () {
       return request("/api/archive");
     },

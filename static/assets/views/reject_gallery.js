@@ -34,10 +34,11 @@
         <div>
           <h3>拒收廊</h3>
           <ul class="timeline">
-            <li v-for="row in rows" :key="row.id">
+            <li v-for="row in rows" :key="row.id" :class="{ 'self-loop-row': row.reason === 'msh_self_loop' }">
               <strong>{{ row.control_id || '（无控制号）' }}</strong>
-              <span>{{ row.reason }}</span>
+              <span :class="row.reason === 'msh_self_loop' ? 'pill reject' : 'pill'">{{ row.reason }}</span>
               <small>{{ row.created_at }}</small>
+              <pre v-if="row.reason === 'msh_self_loop'" class="loop-detail">{{ row.detail }}</pre>
             </li>
           </ul>
         </div>

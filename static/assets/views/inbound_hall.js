@@ -46,6 +46,17 @@
           this.refreshQueue();
         }
       },
+      loadSelfLoopSample: async function () {
+        this.busy = true;
+        const res = await window.MllpApi.ingestSelfLoopSample();
+        this.busy = false;
+        if (res.data && res.data.payload_text) {
+          this.payload = res.data.payload_text;
+          this.lastReport = res.data.report;
+          this.$emit("ingested");
+          this.refreshQueue();
+        }
+      },
     },
     template: `
     <section class="panel inbound-hall">
@@ -68,11 +79,23 @@
       <div class="actions">
         <button :disabled="busy" @click="submit">提交入站</button>
         <button class="secondary" :disabled="busy" @click="loadSample">注入样本 ORU</button>
+        <button class="danger" :disabled="busy" @click="loadSelfLoopSample">注入 ML-RTE-13 自环帧</button>
       </div>
-      <div v-if="lastReport" class="report-box">
+      <div v-if="lastReport" class="report-box" :class="{ 'hard-reject': lastReport.hard_rejected }">
         <h3>最近报告</h3>
-        <p>控制号：{{ lastReport.control_id }}</p>
-        <p>状态：{{ lastReport.status }}</p>
+        <p>控制号：{{ lastReport.control_id || '（无控制号）' }}</p>
+        <p>
+          状态：
+          <span :class="lastReport.hard_rejected ? 'pill reject' : 'pill ok'">
+            {{ lastReport.status }}{{ lastReport.hard_rejected ? ' · 无状态硬拒' : '' }}
+          </span>
+        </p>
+        <p v-if="lastReport.loop_kind">
+          路由追踪：<span class="pill reject">{{ lastReport.loop_kind }}</span>
+          下一跳：<strong>{{ lastReport.next_hop }}</strong>
+          （自环帧禁标直达、禁升落地册）
+        </p>
+        <p v-else>路由：{{ lastReport.route_profile }} → {{ lastReport.next_hop }}</p>
         <p>问题：{{ $root.fmtIssues(lastReport.issues) }}</p>
       </div>
     </section>

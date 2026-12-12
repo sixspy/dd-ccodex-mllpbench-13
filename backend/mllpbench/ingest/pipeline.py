@@ -18,8 +18,14 @@ from mllpbench.hl7.validators import (
 from mllpbench.ledger.book import LandingBook
 from mllpbench.ledger.status_codes import IN_TRANSIT, LANDED, REJECTED
 from mllpbench.router.engine import RouterEngine
+from mllpbench.router.msh_loop import detect_msh_self_loop
 from mllpbench.settings import QUEUE_HARD_LIMIT, QUEUE_SOFT_LIMIT
 from mllpbench.store.repos import PatientRepo, QueueStatsRepo, RejectRepo, dumps_issues
+
+# 自环帧拒译原因码（拒收廊 reason 列），正式落地册对此类帧零增。
+REJECT_REASON_MSH_SELF_LOOP = "msh_self_loop"
+REJECT_REASON_HL7_SCAN = "hl7_scan"
+REJECT_REASON_ROUTE_OR_VALIDATE = "route_or_validate"
 
 
 @dataclass
@@ -31,6 +37,8 @@ class IngestReport:
     issues: list[str] = field(default_factory=list)
     route_profile: str = ""
     next_hop: str = ""
+    hard_rejected: bool = False
+    loop_kind: str = ""
 
 
 class IngestPipeline:
@@ -58,11 +66,43 @@ class IngestPipeline:
             msg = scan_message(text)
         except Hl7ScanError as err:
             report.issues.append(str(err))
-            self.rejects.add("", "hl7_scan", str(err))
+            self.rejects.add("", REJECT_REASON_HL7_SCAN, str(err))
             report.status = REJECTED
+            report.hard_rejected = True
             return report
         control_id = msg.control_id()
         report.control_id = control_id
+
+        # 甲路径（无状态硬拒）：MSH 收发站码畸形自环帧在任何落地册写入
+        # 之前拦下——messages 表零增、不保留自环载荷，仅记拒译明细。
+        is_self_loop, loop_issues, stations = detect_msh_self_loop(msg)
+        if is_self_loop:
+            report.issues.extend(loop_issues)
+            report.route_profile = "SELF_LOOP_BLOCKED"
+            report.next_hop = "REJECT_CORRIDOR"
+            report.status = REJECTED
+            report.hard_rejected = True
+            report.loop_kind = "msh_self_loop"
+            detail = {
+                "issues": loop_issues,
+                "source_facility": source_facility,
+                "stations": {
+                    "sending_app": stations.sending_app if stations else "",
+                    "sending_facility": stations.sending_facility if stations else "",
+                    "receiving_app": stations.receiving_app if stations else "",
+                    "receiving_facility": stations.receiving_facility if stations else "",
+                },
+                # 只记字节长度等取证元数据，不保留自环载荷本身。
+                "payload_byte_size": len(text.encode("utf-8")),
+                "message_type": msg.message_type(),
+            }
+            self.rejects.add(
+                control_id,
+                REJECT_REASON_MSH_SELF_LOOP,
+                json.dumps(detail, ensure_ascii=False),
+            )
+            return report
+
         report.issues.extend(msg.issues)
         report.issues.extend(validate_structure(msg))
         report.issues.extend(validate_version(msg))
@@ -92,7 +132,7 @@ class IngestPipeline:
         report.message_id = message_id
         report.status = status
         if status == REJECTED:
-            self.rejects.add(control_id, "route_or_validate", json.dumps(report.issues, ensure_ascii=False))
+            self.rejects.add(control_id, REJECT_REASON_ROUTE_OR_VALIDATE, json.dumps(report.issues, ensure_ascii=False))
         return report
 
     def ingest_ack_only(self, text: str) -> IngestReport:

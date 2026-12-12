@@ -21,7 +21,7 @@ from mllpbench.ledger.status_codes import STATUS_LABELS
 from mllpbench.router.narratives import ROUTE_NARRATIVES
 from mllpbench.router.profiles import PROFILES
 from mllpbench.seg_catalog.registry import catalog_summary, list_catalog
-from mllpbench.settings import HOST_PORT, STATIC_DIR
+from mllpbench.settings import HOST_PORT, MLLPBENCH_FIXTURES, STATIC_DIR
 from mllpbench.store.repos import MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
 
 
@@ -171,6 +171,15 @@ def create_app() -> FastAPI:
             placer_order="ORD7788",
             obx_value="6.2",
         )
+        pipe = IngestPipeline(get_store())
+        report = pipe.ingest_text(text, source_facility="LAB")
+        return {"ok": True, "payload_text": text, "report": report.__dict__}
+
+    @app.post("/api/ingest/sample_self_loop")
+    def ingest_self_loop_sample(user: dict = Depends(require_user)):
+        """mllpbench-13 复现样本 ML-RTE-13：MSH 收发站码畸形自环帧。"""
+        sample_path = MLLPBENCH_FIXTURES / "hl7_samples" / "ml_rte_13_self_loop.hl7"
+        text = sample_path.read_text(encoding="utf-8")
         pipe = IngestPipeline(get_store())
         report = pipe.ingest_text(text, source_facility="LAB")
         return {"ok": True, "payload_text": text, "report": report.__dict__}

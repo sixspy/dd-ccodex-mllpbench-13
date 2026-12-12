@@ -19,7 +19,10 @@ PROFILES: tuple[RouteProfile, ...] = (
     RouteProfile("ADT_REG", "入院登记", "REG", "HIS_CORE", ("ADT^A01", "ADT^A08")),
     RouteProfile("ADT_DIS", "出院登记", "REG", "HIS_CORE", ("ADT^A03",)),
     RouteProfile("RIS_ORM", "放射医嘱", "RIS", "HIS_CORE", ("ORM^O01",)),
-    RouteProfile("ACK_LOOP", "ACK 回环测试", "TEST", "TEST", ("ACK",)),
+    # 说明：原 ACK_LOOP（TEST→TEST）档案会让不含自环的普通 ACK 仅凭静态
+    # 档案被误判为环。mllpbench-13 起环路一律以 MSH 报头收发站码实据判定
+    # （见 router/msh_loop.py），路由档案不再制造自指下一跳。
+    RouteProfile("ACK_NORMAL", "ACK 确认回执", "TEST", "HIS_CORE", ("ACK",)),
 )
 
 
